@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Lead Finder — Businesses Without Websites</title>
+  <meta name="description" content="Find local businesses without websites. Your personal lead generation tool for web development sales.">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Sidebar -->
+  <aside class="sidebar" id="sidebar">
+
+    <!-- Header -->
+    <div class="sidebar-header">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="logo-title">Lead Finder</h1>
+          <p class="logo-subtitle">No website = your opportunity</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls">
+      <button class="btn btn-primary" id="searchBtn" onclick="searchCurrentArea()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        Search This Area
+      </button>
+
+      <div class="filter-row">
+        <select class="select" id="categoryFilter" onchange="applyFilter()">
+          <option value="">All Categories</option>
+          <option value="restaurant">Restaurants</option>
+          <option value="shop">Shops</option>
+          <option value="office">Offices</option>
+          <option value="hotel">Hotels</option>
+          <option value="clinic">Clinics</option>
+          <option value="salon">Salons</option>
+          <option value="gym">Gyms</option>
+          <option value="school">Schools</option>
+        </select>
+      </div>
+
+      <div class="export-row">
+        <button class="btn btn-outline" id="exportCsvBtn" onclick="exportCSV()" title="Export leads to CSV">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Export CSV
+        </button>
+        <button class="btn btn-outline" id="exportPdfBtn" onclick="exportPDF()" title="Export leads to PDF">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+          </svg>
+          Export PDF
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" id="tab-results" onclick="switchTab('results')">
+        Search Results
+        <span class="badge" id="resultCount">0</span>
+      </button>
+      <button class="tab" id="tab-saved" onclick="switchTab('saved')">
+        Saved Leads
+        <span class="badge badge-saved" id="savedCount">0</span>
+      </button>
+    </div>
+
+    <!-- Results Panel -->
+    <div class="leads-panel" id="panel-results">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">🗺️</div>
+        <h3>Start Discovering Leads</h3>
+        <p>Navigate the map to your target area and click <strong>Search This Area</strong> to find businesses without websites.</p>
+      </div>
+      <div id="leadsList"></div>
+    </div>
+
+    <!-- Saved Leads Panel -->
+    <div class="leads-panel hidden" id="panel-saved">
+      <div class="empty-state" id="emptySaved">
+        <div class="empty-icon">💾</div>
+        <h3>No Saved Leads Yet</h3>
+        <p>Save leads from your search results to track potential clients.</p>
+      </div>
+      <div id="savedLeadsList"></div>
+    </div>
+
+  </aside>
+
+  <!-- Map Container -->
+  <div id="map"></div>
+
+  <!-- Floating locate button -->
+  <button class="locate-btn" id="locateBtn" onclick="locateMe()" title="Go to my location">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+    </svg>
+  </button>
+
+  <!-- Loading Overlay -->
+  <div class="loading-overlay hidden" id="loadingOverlay">
+    <div class="loading-card">
+      <div class="spinner"></div>
+      <p>Searching for leads...</p>
+      <span>Querying OpenStreetMap data</span>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <!-- App JS (ES Module) -->
+  <script type="module" src="app.js"></script>
+
+</body>
+</html>
