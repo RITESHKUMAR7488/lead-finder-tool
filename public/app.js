@@ -112,9 +112,38 @@ out center;
   `.trim();
 }
 
+// Multiple Overpass endpoints — falls back if one is down
+const OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+];
+
+async function fetchOverpass(query) {
+  const body = 'data=' + encodeURIComponent(query);
+  const headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+
+  for (const endpoint of OVERPASS_ENDPOINTS) {
+    try {
+      const res = await fetch(endpoint, { method: 'POST', headers, body });
+      if (res.ok) return await res.json();
+      console.warn(`Endpoint ${endpoint} returned ${res.status}, trying next...`);
+    } catch (e) {
+      console.warn(`Endpoint ${endpoint} failed:`, e.message);
+    }
+  }
+  throw new Error('All Overpass endpoints failed');
+}
+
 window.searchCurrentArea = async function () {
   const btn = document.getElementById('searchBtn');
   btn.disabled = true;
+
+  // Warn if zoomed out too far (bounding box too large = slow/timeout)
+  const zoom = map.getZoom();
+  if (zoom < 13) {
+    showToast('⚠️ Zoom in more for better results (zoom 13+)', 'info');
+  }
 
   const bounds = map.getBounds();
   const south = bounds.getSouth().toFixed(6);
@@ -127,19 +156,12 @@ window.searchCurrentArea = async function () {
 
   try {
     const overpassQuery = buildOverpassQuery(south, west, north, east);
-    const response = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      body: overpassQuery
-    });
-
-    if (!response.ok) throw new Error('Overpass API error');
-
-    const data = await response.json();
+    const data = await fetchOverpass(overpassQuery);
     processResults(data.elements);
 
   } catch (err) {
     console.error('Search error:', err);
-    showToast('❌ Failed to fetch data. Check your connection and try again.', 'error');
+    showToast('❌ Failed to fetch data. Try zooming in and searching again.', 'error');
   } finally {
     showLoading(false);
     btn.disabled = false;
